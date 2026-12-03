@@ -501,14 +501,38 @@ def _estilo(version, metrica):
             "hatch": "//" if kernel else None}
 
 
+TITULO_CORTO = {1: "Exp. 1: filtro (4000×4000, 3×3)", 2: "Exp. 2: resolución (media 9×9)",
+                3: "Exp. 3: máscara (media, 4000×4000)"}
+
+
 def grafica_experimento(resumen, exp, ruta):
     """Tiempo (mediana, barras de error = mínimo y máximo) de cada versión, escala log."""
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    _barras_experimento(ax, resumen, exp)
+    ax.set_ylabel("tiempo (ms, escala log)")
+    ax.set_title(EXPERIMENTOS[exp][0] + "\nmediana de 5 repeticiones; barras de error: mínimo y máximo")
+    _leyenda_unica(ax)
+    _guardar(fig, ruta)
+
+
+def grafica_experimentos(resumen, ruta):
+    """Exp. 1 a 3 en una sola figura para el informe: mismo eje log y una sola leyenda."""
+    fig, axs = plt.subplots(1, 3, figsize=(8.4, 3.3), sharey=True)
+    for ax, exp in zip(axs, (1, 2, 3)):
+        _barras_experimento(ax, resumen, exp)
+        ax.set_title(TITULO_CORTO[exp], fontsize=9)
+        _leyenda_unica(ax, ncol=6)
+    axs[0].set_ylabel("tiempo (ms, escala log)")
+    fig.suptitle("Mediana de 5 repeticiones; barras de error: mínimo y máximo", fontsize=9)
+    _guardar(fig, ruta)
+
+
+def _barras_experimento(ax, resumen, exp):
+    """Dibuja en ax las barras de las versiones de un experimento (escala log)."""
     confs = configuraciones(resumen, exp)
     if not confs:
         raise FaltanDatos(f"sin datos GPU del exp. {exp}")
-    titulo = EXPERIMENTOS[exp][0]
     series = [s for s in SERIES if exp != 4 or s[0] in GPU]
-    fig, ax = plt.subplots(figsize=(8, 4.2))
     ancho = 0.8 / len(series)
     hay, no_completadas = False, []
     for j, (version, metrica, nombre) in enumerate(series):
@@ -530,11 +554,7 @@ def grafica_experimento(resumen, exp, ruta):
     for x, version in no_completadas:  # se marca dónde iría la barra, sin inventar el valor
         ax.text(x, ax.get_ylim()[0] * 1.5, "no completada", rotation=90, fontsize=6,
                 ha="center", va="bottom", color=COLOR[version])
-    ax.set_ylabel("tiempo (ms, escala log)")
     ax.set_xticks(range(len(confs)), [valor_eje(exp, *c) for c in confs])
-    ax.set_title(titulo + "\nmediana de 5 repeticiones; barras de error: mínimo y máximo")
-    _leyenda_unica(ax)
-    _guardar(fig, ruta)
 
 
 def _leyenda_unica(ax, ncol=3):
@@ -940,6 +960,7 @@ def main() -> int:
         (dir_graf / "exp1_filtros.png", lambda r: grafica_experimento(resumen, 1, r)),
         (dir_graf / "exp2_resolucion.png", lambda r: grafica_experimento(resumen, 2, r)),
         (dir_graf / "exp3_mascara.png", lambda r: grafica_experimento(resumen, 3, r)),
+        (dir_graf / "tiempos_experimentos.png", lambda r: grafica_experimentos(resumen, r)),
         (dir_graf / "exp4_hilos.png", lambda r: grafica_hilos(resumen, r)),
         (dir_graf / "aceleraciones.png", lambda r: grafica_aceleraciones(acel, r)),
         (dir_graf / "cudac_vs_pycuda_desglose.png", lambda r: grafica_desglose(resumen, r)),
